@@ -42,8 +42,16 @@ main{max-width:1100px;margin:0 auto;padding:14px}
 .spoke{background:#fff;color:#111;border-radius:14px;padding:14px;text-align:left;cursor:pointer;border-left:10px solid #c00}
 .spoke b{font-size:19px}.spoke small{color:#444}
 input,textarea{width:100%;padding:16px;font-size:18px;border-radius:12px;border:2px solid #111}
-#wheelWrap{position:relative;background:#fff;border-radius:18px;padding:8px;overflow:hidden}
+#wheelWrap{position:relative;background:transparent;border-radius:0;padding:0;overflow:visible}
 #wheelImg{width:100%;display:block;border-radius:12px;pointer-events:none;touch-action:manipulation}
+body.wheelbg:after{background:rgba(0,0,0,.22)}
+#wheelTitle{text-align:center;font-size:32px;margin:8px 0 10px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.85)}
+#wheelStage{position:relative;max-width:660px;margin:0 auto}
+#hub{position:absolute;left:50%;top:42.15%;transform:translate(-50%,-50%);width:38%;aspect-ratio:1;border-radius:50%;background:#000;border:3px solid #d9d9d9;box-shadow:0 0 18px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:4%}
+#hub img{width:46%;border-radius:50%;display:block}
+#hub .hubName{color:#fff;font-weight:900;font-size:clamp(12px,3.4vw,22px);margin-top:4px;letter-spacing:.5px}
+#hub .hubMean{color:#eee;font-size:clamp(8.5px,2.35vw,15px);line-height:1.4;margin-top:2px}
+#hub .hubMean b{color:#ffcc00}
 #tapMsg{text-align:center;font-weight:900;background:#ff0;color:#000;padding:10px;border-radius:10px;display:none;margin:8px 0}
 .bigbtn{width:100%;text-align:left;background:#fff;color:#111;border:2px solid #ddd;padding:16px;border-radius:14px;font-size:18px;font-weight:800;margin:6px 0;cursor:pointer}
 .bigbtn span{font-weight:400;font-size:15px;color:#444;display:block}
@@ -70,11 +78,12 @@ footer{text-align:center;padding:20px;color:#ddd}
 
 <!-- WHEEL -->
 <section id="wheel" class="page">
-<div class="card"><h2>Resources Wheel - Tap Any Section</h2><p style="font-size:19px;font-weight:800">Wheel is BIG below. Touch any colored section on the wheel - it will take you there. Try HOUSING on the right side, yellow.</p><p>Pinch to zoom on your phone if you need it bigger. Or tap a category button under the wheel.</p></div>
+<h2 id="wheelTitle">The F.E.L.O.N.S. Union</h2>
 <div id="tapMsg"></div>
-<div id="wheelWrap"><img id="wheelImg" src="wheel.jpg" alt="Resources Wheel - tap a section"></div>
-<p style="text-align:center"><button class="btn" onclick="zoom(1.25)">+ Zoom In</button> <button class="btn blue" onclick="zoom(0.8)">- Zoom Out</button> <button class="btn white" onclick="resetZoom()">Reset</button></p>
-<div class="card"><h2>Or tap a category here:</h2><div id="spokeButtons"><button class="bigbtn" onclick="location.hash='spoke-'+'education'">EDUCATION<span>College Access • GED &amp; Vocational Training • Skill Development</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'employment'">EMPLOYMENT<span>Job Placement • Career Coaching • Entrepreneurship • Business Grants</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'housing'">HOUSING<span>Transitional Housing • Home Ownership • Rental Assistance</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'health-wellness'">HEALTH &amp; WELLNESS<span>Medical Care • Mental Health Support • Substance Use Recovery</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'family-support'">FAMILY SUPPORT<span>Reunification Resources • Parenting Programs • Child Support Guidance</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'mentorship'">MENTORSHIP<span>Peer Support • Life Coaching</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'legal-support'">LEGAL SUPPORT<span>Record Clearing • Expungement Guidance • Know Your Rights • Advocacy</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'community'">COMMUNITY<span>Networking • Safe Spaces • Belonging • Events &amp; Outreach</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'financial-literacy'">FINANCIAL LITERACY<span>Budgeting • Credit Repair • Savings &amp; Wealth Building • Financial Coaching</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'second-chances'">SECOND CHANCES<span>Reentry Support • Life Skills Training • Personal Development</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'advocacy'">ADVOCACY<span>Policy Reform • Civic Engagement • Be a Voice for Change</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'voter-engagement'">VOTER ENGAGEMENT<span>Register • Get Informed • Make an Impact</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'technology-digital-access'">TECHNOLOGY &amp; DIGITAL ACCESS<span>Computers • Internet Access • Digital Skills</span></button><button class="bigbtn" onclick="location.hash='spoke-'+'social-services'">SOCIAL SERVICES<span>Food Assistance • Clothing • Transportation • Essential Needs</span></button></div></div>
+<div id="wheelStage">
+<div id="wheelWrap"><img id="wheelImg" src="wheel-clean.webp" alt="Resources Wheel - tap a section"></div>
+<div id="hub"><img src="emblem.png" alt="The F.E.L.O.N.S. Union emblem"><div class="hubName">F.E.L.O.N.S.</div><div class="hubMean"><b>F</b>amily's <b>E</b>xercising<br><b>L</b>egal <b>O</b>neness<br><b>N</b>ationwide <b>S</b>ystematically</div></div>
+</div>
 </section>
 
 <!-- ASK -->
@@ -121,7 +130,7 @@ const SPOKES=[
 {name:"TECHNOLOGY & DIGITAL ACCESS",sub:"Computers • Internet Access • Digital Skills",body:"<ul><li>Computers - library, refurbished programs</li><li>Internet - Lifeline, library hotspots, low-cost plans</li><li>Digital skills - email, resume, job portals, OhioMeansJobs</li><li>Before release: get ID + phone + email</li></ul>"},
 {name:"SOCIAL SERVICES",sub:"Food Assistance • Clothing • Transportation • Essential Needs",body:"<ul><li>Food - SNAP, food banks, 211</li><li>Clothing - closets, interview clothes</li><li>Transportation - bus passes, rides to job/parole</li><li>Essential needs - first 72 hours checklist: ID, housing, food, meds, phone</li></ul>"}
 ];
-function show(page){document.querySelectorAll('.page').forEach(e=>e.classList.remove('show'));document.getElementById(page).classList.add('show');document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.dataset.p===page));window.scrollTo(0,0)}
+function show(page){document.querySelectorAll('.page').forEach(e=>e.classList.remove('show'));document.getElementById(page).classList.add('show');document.body.classList.toggle('wheelbg',page==='wheel');document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.dataset.p===page));window.scrollTo(0,0)}
 function goHash(){let h=(location.hash||'#home').replace('#','');if(h.startsWith('spoke-')){let n=h.replace('spoke-','');openSpoke(n);return}if(['home','wheel','ask','live','resources','ohio','collateral'].includes(h))show(h);else show('home')}
 window.addEventListener('hashchange',goHash);
 function openSpoke(key){
@@ -135,15 +144,15 @@ function openSpoke(key){
 function spokeKey(name){return name.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')}
 // Build buttons
 let btnHtml=SPOKES.map(s=>`<button class="bigbtn" onclick="location.hash='spoke-'+'${spokeKey(s.name)}'">${s.name}<span>${s.sub}</span></button>`).join('');
-document.getElementById('spokeButtons').innerHTML=btnHtml;
+let sb=document.getElementById('spokeButtons'); if(sb) sb.innerHTML=btnHtml;
 document.getElementById('allSpokes2').innerHTML='<div class="card"><h2>All Wheel Categories</h2>'+btnHtml+'</div>';
 // Wheel angle tap
 let scale=1;
 function zoom(f){scale=Math.max(1,Math.min(2.5,scale*f));document.getElementById('wheelImg').style.transform=`scale(${scale})`;document.getElementById('wheelImg').style.transformOrigin='center center'}
 function resetZoom(){scale=1;document.getElementById('wheelImg').style.transform='none'}
 document.getElementById('wheelWrap').addEventListener('click',function(e){
-  let r=this.getBoundingClientRect();let cx=r.width/2, cy=r.height/2;let dx=e.clientX-(r.left+cx), dy=e.clientY-(r.top+cy);
-  let dist=Math.sqrt(dx*dx+dy*dy); if(dist < r.width*0.11){location.hash='home';return}
+  let r=this.getBoundingClientRect();let cx=r.width/2, cy=r.height*0.4215;let dx=e.clientX-(r.left+cx), dy=e.clientY-(r.top+cy);
+  let dist=Math.sqrt(dx*dx+dy*dy); if(dist < r.width*0.19){location.hash='home';return}
   let ang=Math.atan2(dy,dx)*180/Math.PI; // -180..180, -90 top
   // Order clockwise from top: EDUCATION at -90
   // Each slice ~25.7 deg. Build list clockwise from top
