@@ -72,23 +72,32 @@ nav a.signup{background:#ffcc00;color:#000;box-shadow:inset 0 0 0 3px #000}
 .clock-grid span{display:block;font-weight:800;margin-top:4px}
 .numbers-clock .clock-note{color:#ddd;font-size:14px;line-height:1.45;margin:14px 0 0}
 @media(max-width:640px){nav{justify-content:flex-start}.clock-grid{grid-template-columns:1fr}.btn.signup{display:block;width:100%}}
-/* Full-page wheel: the wheel and lit United States poster itself covers the
-   whole page below the sticky header. No blurred or darkened backdrop and no
-   bars. The nearly square poster is stretched to the viewport (rather than
-   cover-cropped) so no wheel category is cut off on a phone. */
+/* Wheel page: keep the 1616x1584 poster at its true aspect ratio so the
+   wheel stays round and the people look normal. Nothing is stretched,
+   cropped, or blurred. A clean information footer fills the space below. */
 body.wheelbg main{max-width:none;margin:0;padding:0}
-body.wheelbg footer{background:#020611}
-#wheel{position:relative;width:100%;overflow:hidden;background:#020611;height:calc(100vh - var(--header-h,132px));height:calc(100svh - var(--header-h,132px))}
-#wheel.show{display:block}
-#wheelTitle{position:absolute;z-index:2;top:0;left:0;right:0;margin:0;padding:8px 12px;font-size:clamp(26px,4vw,38px);line-height:1.05;text-shadow:0 2px 6px #000,0 0 18px #000;pointer-events:none}
-#wheelStage{position:absolute;inset:0;z-index:1;width:100%;height:100%;max-width:none;margin:0}
-#wheelWrap{position:absolute;inset:0}
-#wheelImg{width:100%;height:100%;object-fit:fill;border-radius:0}
-/* Hub follows the poster's displayed geometry: 46% of its width, and the same
-   circle expressed against its height (poster is 1616x1584, so 46.9%). */
-#hub{width:46%;height:46.9%;aspect-ratio:auto}
-#hub img{width:67%;height:53.6%;object-fit:fill}
-#tapMsg{position:absolute;z-index:3;left:50%;top:60px;transform:translateX(-50%);margin:0;white-space:nowrap}
+body.wheelbg>footer{display:none}
+#wheel{--wheel-reserve:270px;position:relative;width:100%;background:#020611;min-height:calc(100vh - var(--header-h,132px));min-height:calc(100svh - var(--header-h,132px))}
+#wheel.show{display:flex;flex-direction:column}
+#wheelTitle{margin:0;padding:9px 12px 7px;font-size:clamp(27px,4vw,36px);line-height:1.05;text-shadow:0 2px 6px #000}
+#wheelStage{position:relative;width:min(100%,660px,max(300px,calc((100svh - var(--header-h,132px) - var(--wheel-reserve))*1.0202)));max-width:660px;margin:0 auto;flex:none}
+#wheelWrap{position:relative}
+#wheelImg{width:100%;height:auto;object-fit:contain;border-radius:12px}
+/* The stage is the poster's true shape, so the hub is a true circle again:
+   46% of the poster width, square, with the emblem at its natural shape. */
+#hub{width:46%;height:auto;aspect-ratio:1}
+#hub img{width:67%;height:auto;object-fit:contain}
+#tapMsg{position:absolute;z-index:3;left:50%;top:58px;transform:translateX(-50%);margin:0;white-space:nowrap}
+.wheel-footer{flex:1;display:flex;align-items:center;margin-top:12px;background:#07122e;border-top:4px solid #b00000;padding:16px 18px;text-align:left}
+.wheel-footer-inner{width:100%;max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1.15fr 1fr .9fr;gap:22px;align-items:center}
+.wheel-footer h3{margin:0 0 5px;font-size:21px;line-height:1.15;color:#ffcc00}
+.wheel-footer p{margin:4px 0;line-height:1.4;color:#eef2ff}
+.wheel-footer .wheel-footer-small{font-size:13px;color:#c8d2ea}
+.wheel-footer .btn{padding:11px 15px;margin:4px 4px 4px 0}
+.wheel-footer .btn.signup{font-size:17px;padding:12px 16px}
+.wheel-footer a{color:#fff}
+@media(min-width:700px){#wheel{--wheel-reserve:215px}}
+@media(max-width:699px){.wheel-footer{padding:13px 16px}.wheel-footer-inner{grid-template-columns:1fr;gap:6px;text-align:center}.wheel-footer h3{font-size:19px}.wheel-footer p{font-size:14px}.wheel-footer .btn.signup{display:inline-block;width:auto}.wheel-footer .btn{font-size:14px;padding:10px 12px}}
 </style></head>
 <body>
 <header><h1>The Felons Union</h1><p>FELONS &amp; FAMILIES &nbsp;|&nbsp; Columbus, OH &nbsp;|&nbsp; Every one counts. Every one matters.</p>
@@ -112,8 +121,15 @@ body.wheelbg footer{background:#020611}
 <div id="tapMsg"></div>
 <div id="wheelStage">
 <div id="wheelWrap"><img id="wheelImg" src="wheel-clean.webp" alt="Resources Wheel - tap a section"></div>
-<div id="hub"><img src="emblem.png" alt="The F.E.L.O.N.S. Union emblem"><svg class="hubWords" viewBox="0 0 200 200" preserveAspectRatio="none" role="img" aria-label="Family's Exercising Legal Oneness Nationwide Systematically"><defs><path id="hubTop" d="M 19,100 A 81,81 0 0 1 181,100"/><path id="hubBottom" d="M 9,100 A 91,91 0 0 0 191,100"/></defs><text><textPath href="#hubTop" startOffset="50%" text-anchor="middle"><tspan class="first r">F</tspan>amily's • <tspan class="first w">E</tspan>xercising • <tspan class="first b">L</tspan>egal</textPath></text><text><textPath href="#hubBottom" startOffset="50%" text-anchor="middle"><tspan class="first r">O</tspan>neness • <tspan class="first w">N</tspan>ationwide • <tspan class="first b">S</tspan>ystematically</textPath></text></svg></div>
+<div id="hub"><img src="emblem.png" alt="The F.E.L.O.N.S. Union emblem"><svg class="hubWords" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Family's Exercising Legal Oneness Nationwide Systematically"><defs><path id="hubTop" d="M 19,100 A 81,81 0 0 1 181,100"/><path id="hubBottom" d="M 9,100 A 91,91 0 0 0 191,100"/></defs><text><textPath href="#hubTop" startOffset="50%" text-anchor="middle"><tspan class="first r">F</tspan>amily's • <tspan class="first w">E</tspan>xercising • <tspan class="first b">L</tspan>egal</textPath></text><text><textPath href="#hubBottom" startOffset="50%" text-anchor="middle"><tspan class="first r">O</tspan>neness • <tspan class="first w">N</tspan>ationwide • <tspan class="first b">S</tspan>ystematically</textPath></text></svg></div>
 </div>
+<footer class="wheel-footer">
+<div class="wheel-footer-inner">
+<div><h3>RESOURCES TODAY. BRIGHTER TOMORROW.</h3><p><b>Tap any section on the wheel</b> and it opens all resources in that category.</p><p class="wheel-footer-small">People • Purpose • Progress • Together<br>More Than A Past. A Future With Opportunity.</p></div>
+<div><p><b>Start Here - First 72 Hours</b></p><p>1. ID + Phone + Email &nbsp; 2. Housing<br>3. Benefits (SNAP / Medicaid)<br>4. Job / CQE &nbsp; 5. Mentor + Community</p><p><a class="btn blue" href="#resources">Resources</a> <a class="btn white" href="#live">Numbers Clock</a></p></div>
+<div><p><b>The Felons Union</b><br>Columbus, OH<br>contact@thefelonsunion.com<br>(614) 569-6740</p><p><a class="btn signup" href="join.html">★ Sign Up / Join the Union</a></p><p class="wheel-footer-small">Every one counts. Every one matters.<br>General information, not legal advice.</p></div>
+</div>
+</footer>
 </section>
 
 <!-- ASK -->
@@ -193,8 +209,8 @@ let scale=1;
 function zoom(f){scale=Math.max(1,Math.min(2.5,scale*f));document.getElementById('wheelImg').style.transform=`scale(${scale})`;document.getElementById('wheelImg').style.transformOrigin='center center'}
 function resetZoom(){scale=1;document.getElementById('wheelImg').style.transform='none'}
 document.getElementById('wheelWrap').addEventListener('click',function(e){
-  // The poster is stretched to the viewport, so convert the tap back into
-  // the poster's own 1616x1584 coordinates before measuring angle/distance.
+  // Convert the tap into the poster's own 1616x1584 coordinates before
+  // measuring angle/distance, so slices stay correct at every display size.
   let r=this.getBoundingClientRect(),img=document.getElementById('wheelImg');
   let nw=img.naturalWidth||1616, nh=img.naturalHeight||1584;
   let px=(e.clientX-r.left)/r.width*nw, py=(e.clientY-r.top)/r.height*nh;
