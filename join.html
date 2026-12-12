@@ -21,6 +21,11 @@
   .ok { background: #eef7ee; border-color: #9db89d; }
   .err { background: #fbeeec; border-color: #c9a09a; }
   a { color: #7a5c00; }
+  .check { display: block; font-weight: normal; font-size: 17px; margin: 8px 0; }
+  .check input { width: auto; margin-right: 8px; transform: scale(1.3); }
+  .urgent { background: #fff3cd; border: 2px solid #c9a227; border-radius: 10px; padding: 12px 14px; font-weight: bold; }
+  details { margin: 10px 0; } summary { font-weight: bold; font-size: 18px; cursor: pointer; }
+  .res { border-top: 1px solid #ddd3b8; padding: 10px 0; } .res p { margin: 5px 0; }
 </style>
 </head>
 <body>
@@ -28,7 +33,7 @@
   <p class="tag">F.E.L.O.N.S. UNION — FELONS &amp; FAMILIES</p>
   <h1>Join the Union — or Volunteer</h1>
   <p class="sub">Resources today. Brighter tomorrow. More than a past — a future with opportunity.</p>
-  <p>Fill this out and you are <strong>on the record</strong>: your sign-up goes straight into the union's book, and a union officer will reach out to you with your sign-up number. <strong>Not accepting dues right now. No payment is taken.</strong></p>
+  <p>Fill this out and you are <strong>on the record</strong>: David checks it, puts it straight into the union's private book, gives you your sign-up number right here, and shows you resources — what you need first, then all of them. A union officer is told immediately. <strong>Not accepting dues right now. No payment is taken.</strong></p>
 
   <div class="card" id="formCard">
     <form id="signup" onsubmit="return sendSignup(event)">
@@ -62,22 +67,52 @@
       <label for="note">Anything we should know?</label>
       <textarea id="note" placeholder="When you're coming home, what you need, how you'd like to help…"></textarea>
 
-      <input type="text" id="honey" style="display:none" tabindex="-1" autocomplete="off">
+      <label class="check" style="background:#fff3cd;border:2px solid #c9a227;border-radius:10px;padding:12px"><input type="checkbox" id="urgentCold"> <strong>I am cold / I need shelter tonight</strong></label>
+      <label class="check"><input type="checkbox" id="snapHelp"> Help me apply for SNAP food assistance (official Ohio application — we never ask for your Social Security number)</label>
+
+      <label class="check"><input type="checkbox" id="insuranceHelp"> Health insurance / Medicaid — official channels (we never ask for your Social Security number or member ID)</label>
+
+      <label>What do you need? Check all that apply.</label>
+        <label class="check"><input type="checkbox" name="needs" value="housing"> Housing / shelter</label>
+        <label class="check"><input type="checkbox" name="needs" value="social"> Food / clothing / rides / benefits</label>
+        <label class="check"><input type="checkbox" name="needs" value="employment"> Job / work</label>
+        <label class="check"><input type="checkbox" name="needs" value="legal"> Legal / record sealing</label>
+        <label class="check"><input type="checkbox" name="needs" value="health"> Health / mental health / recovery</label>
+        <label class="check"><input type="checkbox" name="needs" value="second_chances"> ID / reentry / second chances</label>
+        <label class="check"><input type="checkbox" name="needs" value="education"> Education / GED / training</label>
+        <label class="check"><input type="checkbox" name="needs" value="family"> Family / children</label>
+        <label class="check"><input type="checkbox" name="needs" value="mentorship"> Mentor / peer support</label>
+        <label class="check"><input type="checkbox" name="needs" value="community"> Community / safe spaces</label>
+        <label class="check"><input type="checkbox" name="needs" value="financial"> Money / budgeting / credit</label>
+        <label class="check"><input type="checkbox" name="needs" value="advocacy"> Advocacy</label>
+        <label class="check"><input type="checkbox" name="needs" value="voter"> Voting</label>
+        <label class="check"><input type="checkbox" name="needs" value="technology"> Computer / internet / digital skills</label>
+
+      <label class="check" style="margin-top:18px"><input type="checkbox" id="consent" required> Yes — the F.E.L.O.N.S. Union can contact me about my sign-up and resources. *</label>
+
+      <input type="text" id="website" style="display:none" tabindex="-1" autocomplete="off">
 
       <button class="send" id="sendBtn" type="submit">Sign Me Up</button>
-      <p class="small">Your information goes to the union's officers and into the union's sign-up book. It is never sold.</p>
+      <p class="small">Your information goes into the union's private sign-up book and to the union's officers. Only the total count is public — never your name. It is never sold.</p>
     </form>
   </div>
 
   <div class="card ok" id="doneCard" style="display:none">
     <h2 style="margin-top:0">You're on the record. ✅</h2>
-    <p>Your sign-up was received by the F.E.L.O.N.S. Union and entered in the union's book. A union officer will reach out to you soon — at the number you gave — with your sign-up number.</p>
+    <p style="font-size:20px">Your sign-up number is <strong id="receipt"></strong>.</p>
+    <p id="doneNote"></p>
+    <div class="urgent" id="urgentBox"></div>
+    <div id="warming"></div><div id="snap"></div><div id="insurance"></div><div id="needsFirst"></div>
+    <h2>All resources</h2>
+    <p class="small">Columbus / Franklin County, checked 2026-12-11. Call before going.</p>
+    <div id="allResources"></div>
+    <p class="small" id="gaps"></p>
     <p class="small">Need us sooner? Call or text (614) 569-6740.</p>
   </div>
 
   <div class="card err" id="errCard" style="display:none">
     <h2 style="margin-top:0">That didn't go through</h2>
-    <p>Please call or text the union at <strong>(614) 569-6740</strong> and we'll sign you up by phone — or try again in a moment.</p>
+    <p id="errMsg"></p><p>Or call or text the union at <strong>(614) 569-6740</strong> and we'll sign you up by phone.</p>
   </div>
 
   <div class="card">
@@ -89,48 +124,84 @@
 </div>
 
 <script>
+var startedAt = Date.now();
+var myReceipt = '', myToken = '';
+function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+function resourceHtml(cats, open){
+  return cats.map(function(c){
+    return '<details'+(open?' open':'')+'><summary>'+esc(c.label)+'</summary>'+c.resources.map(function(r){
+      return '<div class="res"><p><strong>'+esc(r.name)+'</strong></p><p><strong>'+esc(r.phone)+'</strong></p>'
+        + (r.link ? '<p><a href="'+esc(r.link)+'" rel="noopener" target="_blank">'+esc(r.link)+'</a></p>' : '')
+        + '<p>'+esc(r.access)+'</p>' + (r.note ? '<p class="small">Record note: '+esc(r.note)+'</p>' : '')
+        + '<p><button type="button" class="connect" data-id="'+esc(r.id)+'" data-name="'+esc(r.name)+'">Ask the union to connect me</button></p><p class="small connect-msg"></p></div>';
+    }).join('')+'</details>';
+  }).join('');
+}
 function sendSignup(e) {
   e.preventDefault();
-  if (document.getElementById('honey').value) { return false; }
   var v = function(id){ return document.getElementById(id).value.trim(); };
   var btn = document.getElementById('sendBtn');
-  btn.disabled = true;
-  btn.textContent = 'Sending…';
-  var interest = v('interest');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  document.getElementById('errCard').style.display = 'none';
   var payload = {
-    _subject: 'Union Sign-Up — ' + interest + ' — ' + v('name'),
-    _cc: 'mobilemechanic00123@gmail.com,Yfte@trustactions.pro',
-    _template: 'table',
-    _captcha: 'false',
-    Name: v('name'),
-    Phone: v('phone'),
-    Email: v('email') || '(none given)',
-    City: v('city') || '(not given)',
-    Interest: interest,
-    BestWayToReach: v('reach'),
-    Note: v('note') || '(none)'
+    name: v('name'), phone: v('phone'), email: v('email'), city: v('city'),
+    interest: v('interest'), reach: v('reach'), note: v('note'),
+    needs: Array.prototype.map.call(document.querySelectorAll('input[name=needs]:checked'), function(x){return x.value;}),
+    consent: document.getElementById('consent').checked,
+    urgent_cold: document.getElementById('urgentCold').checked,
+    snap_help: document.getElementById('snapHelp').checked,
+    insurance_help: document.getElementById('insuranceHelp').checked,
+    website: v('website'), started_at: startedAt
   };
-  fetch('https://formsubmit.co/ajax/rickycooper061@gmail.com', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  fetch('david-signup.php', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   }).then(function(r){ return r.json(); }).then(function(data){
-    if (String(data.success) === 'true') {
+    if (data.ok) {
       document.getElementById('formCard').style.display = 'none';
+      document.getElementById('receipt').textContent = data.receipt;
+      myReceipt = data.receipt; myToken = data.action_token;
+      document.getElementById('warming').innerHTML = data.warming.length
+        ? '<h2>Get warm now</h2><p><strong>No bed is guaranteed. Call the Homeless Hotline 614.274.7000 first.</strong></p>'
+          + data.warming.map(function(w){return '<div class="res"><p><strong>'+esc(w.name)+'</strong></p><p><strong>'+esc(w.phone)+'</strong></p><p>'+esc(w.detail)+'</p></div>';}).join('')
+          + '<p class="small">Current list: <a href="'+esc(data.warming_source)+'" target="_blank" rel="noopener">'+esc(data.warming_source)+'</a></p>' : '';
+      document.getElementById('snap').innerHTML = data.snap
+        ? '<h2>'+esc(data.snap.title)+'</h2><ol>'+data.snap.steps.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ol>'
+          + '<p><a class="callbtn" href="'+esc(data.snap.official_url)+'" target="_blank" rel="noopener">Open the official Ohio SNAP application</a></p>'
+          + '<p>Or apply by phone: <strong>'+esc(data.snap.phone)+'</strong></p>' : '';
+      document.getElementById('doneNote').textContent = data.welcome_email === 'phone_only'
+        ? 'An officer has been told to call or text you right away. Your resources are below — what you need first.'
+        : 'We emailed you this number and these resources. An officer will contact you too. What you need is first, below.';
+      document.getElementById('insurance').innerHTML = data.insurance
+        ? '<h2>'+esc(data.insurance.title)+'</h2><p><strong>'+esc(data.insurance.warning)+'</strong></p>'
+          + data.insurance.channels.map(function(c){return '<div class="res"><p><strong>'+esc(c.name)+'</strong></p><p><strong>'+esc(c.phone)+'</strong></p><p><a href="'+esc(c.link)+'" target="_blank" rel="noopener">'+esc(c.link)+'</a></p><p>'+esc(c.detail)+'</p></div>';}).join('') : '';
+      document.getElementById('urgentBox').innerHTML = data.urgent.map(esc).join('<br>');
+      document.getElementById('needsFirst').innerHTML = data.needs_first.length
+        ? '<h2>What you asked for — first</h2>' + resourceHtml(data.needs_first, true) : '';
+      document.getElementById('allResources').innerHTML = resourceHtml(data.all_resources, false);
+      document.getElementById('gaps').textContent = data.gaps;
       document.getElementById('doneCard').style.display = 'block';
       window.scrollTo(0, 0);
-    } else {
-      document.getElementById('errCard').style.display = 'block';
-      btn.disabled = false;
-      btn.textContent = 'Sign Me Up';
-    }
+    } else { throw new Error(data.message || 'That did not go through.'); }
   }).catch(function(err){
+    document.getElementById('errMsg').textContent = err.message || 'That did not go through.';
     document.getElementById('errCard').style.display = 'block';
-    btn.disabled = false;
-    btn.textContent = 'Sign Me Up';
+    btn.disabled = false; btn.textContent = 'Sign Me Up';
   });
   return false;
 }
+document.addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('.connect') : null;
+  if (!b) return;
+  if (!confirm('Yes - the Felons Union can use my name, phone and what I need to connect me with ' + b.dataset.name + '? Nothing is promised.')) return;
+  b.disabled = true;
+  fetch('david-signup.php', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({action:'referral', receipt:myReceipt, token:myToken, resource_id:b.dataset.id, consent:true})})
+  .then(function(r){return r.json();}).then(function(d){
+    b.parentNode.nextElementSibling.textContent = d.message || 'On the record.';
+    if (!d.ok) b.disabled = false;
+  }).catch(function(){ b.disabled = false; b.parentNode.nextElementSibling.textContent = 'That did not go through. Call or text (614) 569-6740.'; });
+});
 </script>
 </body>
 </html>

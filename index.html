@@ -151,8 +151,9 @@ body.wheelbg>footer{display:none}
 <div><b id="releasesYear">—</b><span>Estimated U.S. releases so far this year</span></div>
 <div><b id="ohioReleasesYear">—</b><span>Estimated Ohio releases so far this year</span></div>
 <div><b id="nextRelease">—</b><span>Seconds to the next release at the average U.S. rate</span></div>
+<div style="grid-column:1/-1"><b id="signupCount">—</b><span>Union sign-ups on the record — checked by David, names stay private</span></div>
 </div>
-<p class="clock-note"><b>How to read this:</b> This is a modeled estimate, not official live government data and not a count of named people. It spreads the rates already shown on this site evenly through the year: 453,200 U.S. releases a year (about 1,242 a day) and 17,340 Ohio releases a year. The U.S. counters above are labeled on this page as estimates from BJS 2023 releases/admissions + CSG recidivism; the Ohio yearly rate is the one already shown on our Ohio page. Real releases do not happen evenly, second by second.</p>
+<p class="clock-note"><b>How to read this:</b> The sign-up count is real: every sign-up David accepts goes in the union's private book and the total updates here. The release counters are a modeled estimate, not official live government data and not a count of named people. It spreads the rates already shown on this site evenly through the year: 453,200 U.S. releases a year (about 1,242 a day) and 17,340 Ohio releases a year. The U.S. counters above are labeled on this page as estimates from BJS 2023 releases/admissions + CSG recidivism; the Ohio yearly rate is the one already shown on our Ohio page. Real releases do not happen evenly, second by second.</p>
 <p><a class="btn signup" href="join.html">★ Sign Up / Join the Union</a></p>
 </div></div>
 </section>
@@ -280,6 +281,9 @@ function updateNumbersClock(){
 }
 updateNumbersClock();
 setInterval(updateNumbersClock,1000);
+function updateSignupCount(){fetch('david-signup.php',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.ok)document.getElementById('signupCount').textContent=Number(d.count).toLocaleString('en-US')}).catch(()=>{})}
+updateSignupCount();
+setInterval(updateSignupCount,5000);
 // NUMBERS-CLOCK-END
 function fitWheelPage(){document.documentElement.style.setProperty('--header-h',document.querySelector('header').offsetHeight+'px')}
 window.addEventListener('resize',fitWheelPage);window.addEventListener('load',()=>{fitWheelPage();window.scrollTo(0,0)});fitWheelPage();
