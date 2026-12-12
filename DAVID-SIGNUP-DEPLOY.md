@@ -130,3 +130,23 @@ verified before every read or write. Receipts FU-0001, FU-0002, …
   `../david-private/donations.jsonl`, DON-0001 receipts, officers emailed.
   Card/bank/account-number shaped text is refused. No payment is taken, and
   the public sign-up count still counts sign-ups only.
+
+## Name and number only (Adam, 2026-12-11 night — supersedes the above on sign-up)
+- Adam: "take away everything on signup except name and number" and "don't
+  have them connected to anything else." Sign-up (RB-FU-SIGNUP-1 v2) is
+  **name + phone number only**, plus submit and the no-dues note. No
+  checkbox — the page says plainly "By signing up you agree we can contact
+  you." No resources list, needs, lines, SNAP, insurance or referral on
+  sign-up; the referral action is removed and `david-lines.php`,
+  `david-resources.php`, `david-actions-data.php` are no longer used by the
+  endpoint or the officer list (they can stay on the server or be deleted).
+- Kept: receipt, instant public count, duplicate-phone check, hash-chained
+  private ledger, honeypot, rate limit. **The form-timing trap is gone** —
+  filling in two boxes fast no longer rejects a person.
+- Name and number are emailed to **Coop, rickycooper061@gmail.com**,
+  immediately, CC Adam and Cash. Officer list is one list in filing order,
+  name and phone only, then donation offers.
+- Existing v1 records (live FU-0001, FU-0002) stay in the ledger untouched
+  and still count; duplicate check covers their phone numbers.
+- Donations page and `donation_intent` unchanged.
+- Deploy: `join.html`, `david-signup.php`, `david-officer-queue.php`.

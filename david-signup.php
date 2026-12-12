@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * DAVID sign-up gate for thefelonsunion.com — RB-FU-SIGNUP-1 v1
+ * DAVID sign-up gate for thefelonsunion.com — RB-FU-SIGNUP-1 v2 (sign-up)
  *
  * Honest scope: this is a deterministic David rulebook endpoint written in
  * PHP for Hostinger shared hosting. It is NOT the promoted Rust build
@@ -9,11 +9,16 @@ declare(strict_types=1);
  * single receipt per accepted sign-up, hash-chained ledger, private record,
  * public count only.
  *
- * Deploy: this file + david-resources.php in public_html. Private data is
+ * Adam, 2026-12-11: sign-up is name and phone number only. It connects
+ * the person to nothing else — no resources list, needs, lines, SNAP or
+ * insurance on sign-up. Receipt, public count and the private officer list
+ * only. Records made under v1 stay in the ledger untouched.
+ *
+ * Deploy: this file in public_html. Private data is
  * created OUTSIDE public_html in ../david-private (0700). If that cannot be
  * done, the endpoint refuses everything (fail-closed) rather than store
  * people's information where the web can read it.
- * No dues. No payment. No job, bed, voucher or benefit is promised.
+ * No dues. No payment. Nothing is promised.
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -159,74 +164,15 @@ $rate[$ipHash] = $mine;
 file_put_contents($rateFile, canonical($rate));
 @chmod($rateFile, 0600);
 
-require_once __DIR__ . '/david-lines.php';
 
-/* Resources with stable ids, plus warming / SNAP data. */
-$categories = require __DIR__ . '/david-resources.php';
-foreach ($categories as $ci => $c) {
-    foreach ($c['resources'] as $ri => $r) $categories[$ci]['resources'][$ri]['id'] = $c['key'] . '-' . ($ri + 1);
+function send_mail(string $to, string $subject, string $body, string $cc = '', string $replyTo = ''): bool {
+    if (getenv('DAVID_SIGNUP_DISABLE_MAIL') === '1') return false;
+    $headers = ['From: F.E.L.O.N.S. Union <' . FROM_ADDR . '>',
+        'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit'];
+    if ($cc !== '') $headers[] = 'Cc: ' . $cc;
+    if ($replyTo !== '') $headers[] = 'Reply-To: ' . $replyTo;
+    return @mail($to, $subject, $body, implode("\r\n", $headers));
 }
-$actionData = require __DIR__ . '/david-actions-data.php';
-$actionsFile = $dataDir . '/actions.jsonl';
-$appendAction = function (string $type, string $receipt, array $detail) use ($actionsFile, $key): array {
-    $existing = load_ledger($actionsFile, $key);
-    $a = [
-        'seq' => count($existing) + 1,
-        'type' => $type,
-        'receipt' => $receipt,
-        'rulebook' => RULEBOOK,
-        'at_utc' => gmdate('Y-m-d\TH:i:s\Z'),
-        'detail' => $detail,
-        'prev_hash' => $existing ? $existing[count($existing) - 1]['hash'] : 'GENESIS',
-    ];
-    $a['hash'] = hash('sha256', $a['prev_hash'] . "\n" . canonical($a));
-    $a['mac'] = hash_hmac('sha256', $a['hash'], $key);
-    if (file_put_contents($actionsFile, canonical($a) . "\n", FILE_APPEND) === false) {
-        deny(503, 'That could not be recorded. Please call or text (614) 569-6740.');
-    }
-    @chmod($actionsFile, 0600);
-    return $a;
-};
-
-/* Per-resource referral request. Token was given only to the signer.
- * No resource in the verified list publishes a referral email we can send
- * people's information to, so nothing is emailed to a resource: the request
- * is ledgered, officers are told immediately, and the person gets the
- * resource's direct official channel. */
-if (($in['action'] ?? null) === 'referral') {
-    if (($in['consent'] ?? null) !== true) deny(422, 'Consent is required.');
-    $receiptIn = is_string($in['receipt'] ?? null) ? $in['receipt'] : '';
-    $tokenIn = is_string($in['token'] ?? null) ? $in['token'] : '';
-    $person = null;
-    foreach ($records as $r) if (($r['receipt'] ?? '') === $receiptIn) $person = $r;
-    if (!$person || $tokenIn === '' || !hash_equals((string)($person['action_token_hash'] ?? ''), hash('sha256', $tokenIn))) {
-        deny(403, 'Please sign up first, or call or text (614) 569-6740.');
-    }
-    $found = null; $foundCat = null;
-    foreach ($categories as $c) foreach ($c['resources'] as $r) {
-        if ($r['id'] === ($in['resource_id'] ?? null)) { $found = $r; $foundCat = $c['label']; }
-    }
-    if (!$found) deny(422, 'Unknown resource.');
-    foreach (load_ledger($actionsFile, $key) as $a) {
-        if ($a['type'] === 'referral_request' && $a['receipt'] === $receiptIn
-            && ($a['detail']['resource_id'] ?? '') === $found['id']) {
-            deny(409, 'That request is already on the record. An officer has it.');
-        }
-    }
-    $appendAction('referral_request', $receiptIn, [
-        'resource_id' => $found['id'], 'resource' => $found['name'], 'category' => $foundCat,
-        'consent_share' => true, 'channel' => 'officer_follow_up_no_verified_referral_email',
-    ]);
-    flock($lockFh, LOCK_UN); fclose($lockFh);
-    send_mail(OFFICER_TO, 'Connect them - ' . $receiptIn . ' - ' . $found['name'],
-        "Consented referral request.\n\nReceipt: $receiptIn\nName: {$person['name']}\nPhone: {$person['phone']}\nEmail: "
-        . ($person['email'] ?: '(none given)') . "\nResource: {$found['name']} ($foundCat)\nResource phone: {$found['phone']}\n"
-        . "Resource link: {$found['link']}\n\nNo verified referral email is on file for this resource, so David did not send their information anywhere. Officer follow-up: contact the person, then connect them through the official channel above. Nothing is promised.\n",
-        OFFICER_CC, (string)$person['email']);
-    out(201, ['ok' => true, 'message' => 'On the record. An officer has been told to connect you. You can also contact them directly: '
-        . $found['name'] . ' - ' . $found['phone'] . ($found['link'] ? ' - ' . $found['link'] : '')]);
-}
-
 
 /* Donation intent only. This takes no money and must never receive card,
  * bank or account numbers. The offer is ledgered privately and officers are
@@ -335,12 +281,12 @@ if (($in['action'] ?? null) === 'donation_intent') {
         'message' => 'Thank you. Your donation offer is on the record and an officer has been told. No payment was taken.']);
 }
 
+/* ---------- sign-up: name and phone number only ---------- */
+if (isset($in['action'])) deny(422, 'Invalid sign-up.');
 if (!empty($in['website'])) deny(422, 'Invalid sign-up.');           // honeypot
-$started = $in['started_at'] ?? null;                                // ms since epoch
-if (!is_numeric($started)) deny(422, 'Please reload the page and try again.');
-$elapsed = $now * 1000 - (float)$started;
-if ($elapsed < 1500 || $elapsed > 2 * 3600 * 1000) deny(422, 'Please reload the page and try again.');
-if (($in['consent'] ?? null) !== true) deny(422, 'Please check the box so the union can contact you.');
+/* No timing trap: a person who fills in two boxes fast is still a person.
+ * Honeypot and the rate limit above stay. The page says plainly, with no
+ * checkbox: "By signing up you agree we can contact you." */
 
 $name = clean_text($in['name'] ?? null, 100);
 if ($name === null || mb_strlen($name) < 2 || has_url($name) || preg_match('/[<>]/', $name)) {
@@ -362,67 +308,27 @@ if (strpos($phoneRaw, '+') === 0 && strpos($digits, '1') !== 0) {
     }
     $phone = '+1' . $digits;
 }
-$email = clean_text($in['email'] ?? '', 254);
-if ($email === null || ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
-    deny(422, 'Please check your email, or leave it blank.');
-}
-$email = mb_strtolower($email);
-$city = clean_text($in['city'] ?? '', 100);
-if ($city === null || has_url($city)) deny(422, 'Please check your city and state.');
-$interest = $in['interest'] ?? null;
-if (!in_array($interest, ['JOIN', 'VOLUNTEER', 'BOTH', 'RESOURCES'], true)) deny(422, 'Please choose what you want to do.');
-$reach = $in['reach'] ?? null;
-if (!in_array($reach, ['Text me', 'Call me', 'Email me'], true)) deny(422, 'Please choose the best way to reach you.');
-if ($reach === 'Email me' && $email === '') deny(422, 'You picked email — please add your email address.');
-$note = clean_text($in['note'] ?? '', 1000);
-if ($note === null || preg_match_all('#(https?://|www\.)#i', $note) > 1) deny(422, 'Please shorten your note.');
 
-$validKeys = array_column($categories, 'key');
-$needsIn = $in['needs'] ?? [];
-if (!is_array($needsIn) || count($needsIn) > count($validKeys)
-    || array_filter($needsIn, fn($x) => !is_string($x))) deny(422, 'Please check what you need.');
-$needs = [];
-foreach ($validKeys as $k) {                       // fixed rulebook order, no duplicates
-    if (in_array($k, $needsIn, true)) $needs[] = $k;
-}
-if (count($needs) !== count(array_unique($needsIn))) deny(422, 'Please check what you need.');
-
-$urgentCold = $in['urgent_cold'] ?? false;
-$snapHelp = $in['snap_help'] ?? false;
-$insuranceHelp = $in['insurance_help'] ?? false;
-if (!is_bool($urgentCold) || !is_bool($snapHelp) || !is_bool($insuranceHelp)) deny(422, 'Invalid sign-up.');
-
-/* Duplicate phone or email: no second record, and we do not say which. */
+/* Duplicate phone: no second record. Records made under v1 count too. */
 foreach ($records as $r) {
-    if (($r['phone'] ?? '') === $phone || ($email !== '' && ($r['email'] ?? '') === $email)) {
-        deny(409, 'We could not add a new sign-up with that contact information. If you already signed up, you are on the record — call or text (614) 569-6740 and an officer will help.');
+    if (($r['phone'] ?? '') === $phone) {
+        deny(409, 'That phone number is already signed up. You are on the record — call or text (614) 569-6740 if you need us.');
     }
 }
 
 /* ---------- allowed: one receipt, one ledger line ---------- */
 $seq = count($records) + 1;
 $receipt = 'FU-' . str_pad((string)$seq, 4, '0', STR_PAD_LEFT);
-$actionToken = bin2hex(random_bytes(24));
 $record = [
     'seq' => $seq,
     'receipt' => $receipt,
-    'rulebook' => RULEBOOK,
+    'rulebook' => 'RB-FU-SIGNUP-1 v2',
     'at_utc' => gmdate('Y-m-d\TH:i:s\Z'),
     'name' => $name,
     'phone' => $phone,
-    'email' => $email,
-    'city' => $city,
-    'interest' => $interest,
-    'reach' => $reach,
-    'needs' => $needs,
-    'note' => $note,
     'consent_contact' => true,
-    'urgent_cold' => $urgentCold,
-    'snap_help' => $snapHelp,
-    'insurance_help' => $insuranceHelp,
     'assigned_resource_officer' => RESOURCE_OFFICER,
     'queue_order' => $seq,
-    'action_token_hash' => hash('sha256', $actionToken),
     'ip_hash' => $ipHash,
     'prev_hash' => $records ? $records[count($records) - 1]['hash'] : 'GENESIS',
 ];
@@ -436,114 +342,22 @@ fflush($fh);
 if (function_exists('fsync')) fsync($fh);
 fclose($fh);
 @chmod($ledgerFile, 0600);
-$appendAction('signup_accepted', $receipt, ['needs' => $needs, 'interest' => $interest]);
-if ($urgentCold) $appendAction('urgent_shelter_request', $receipt, ['bed_promised' => false, 'given' => 'homeless_hotline_and_warming_list']);
-if ($insuranceHelp) $appendAction('insurance_help_request', $receipt, ['channel' => 'official_medicaid_marketplace_medicare_person_submits', 'ssn_collected' => false, 'assigned_resource_officer' => RESOURCE_OFFICER]);
-if ($snapHelp) $appendAction('snap_help_request', $receipt, ['channel' => 'official_ohio_portal_person_submits', 'ssn_collected' => false]);
 flock($lockFh, LOCK_UN);
 fclose($lockFh);
 
-$myLines = david_lines_for($record, array_merge($records, [$record]));
-$linesText = $myLines
-    ? "YOU ARE IN LINE FOR WHAT YOU PICKED\n"
-        . implode("\n", array_map(fn($l) => '- ' . $l['label'] . ': place ' . $l['position'] . ' in that line', $myLines))
-        . "\nEach line is in the order people filed. Being in line does not promise a job, bed, benefit, coverage or voucher.\n\n"
-    : "You did not check a specific need, so you are on the officer contact list in filing order. Call or text (614) 569-6740 if you need something now.\n\n";
+/* Name and number to Coop, immediately. Adam and Cash copied. */
+$officerAccepted = send_mail(OFFICER_TO, 'New sign-up - ' . $receipt,
+    "New sign-up.\n\n"
+    . "Receipt: $receipt\nName: $name\nPhone: $phone\n"
+    . "Place on the officer list (filing order): $seq\n"
+    . "Recorded (UTC): " . $record['at_utc'] . "\nLedger hash: " . $record['hash'] . "\n",
+    OFFICER_CC);
 
-/* ---------- resources: what they need FIRST, then all of them ---------- */
-$needsFirst = array_values(array_filter($categories, fn($c) => in_array($c['key'], $needs, true)));
-$urgent = [];
-if (in_array('health', $needs, true)) $urgent[] = 'In crisis now? Call or text 988 (Suicide & Crisis Lifeline). Immediate danger: 911.';
-if (in_array('housing', $needs, true)) $urgent[] = 'Need shelter tonight? Homeless Hotline (614) 274-7000, 24 hours.';
-$urgent[] = 'For food, housing, utilities and local help: dial 2-1-1 or (614) 221-2255.';
-
-function resource_text(array $cats): string {
-    $s = '';
-    foreach ($cats as $c) {
-        $s .= "\n== " . $c['label'] . " ==\n";
-        foreach ($c['resources'] as $r) {
-            $s .= "\n" . $r['name'] . "\n  Phone: " . $r['phone'] . "\n";
-            if ($r['link']) $s .= "  Link: " . $r['link'] . "\n";
-            $s .= '  ' . wordwrap($r['access'], 74, "\n  ") . "\n";
-            if ($r['note']) $s .= '  Record note: ' . wordwrap($r['note'], 60, "\n  ") . "\n";
-        }
-    }
-    return $s;
-}
-$gaps = "Honest gaps: no walk-in reentry housing was verified, and no open adult reentry-mentor program was confirmed. Hours, waitlists and eligibility change - call before going. A referral is not a confirmed bed, job, voucher or benefit, and nobody is promised a job. General information, not legal advice.";
-
-function send_mail(string $to, string $subject, string $body, string $cc = '', string $replyTo = ''): bool {
-    if (getenv('DAVID_SIGNUP_DISABLE_MAIL') === '1') return false;
-    $headers = ['From: F.E.L.O.N.S. Union <' . FROM_ADDR . '>',
-        'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit'];
-    if ($cc !== '') $headers[] = 'Cc: ' . $cc;
-    if ($replyTo !== '') $headers[] = 'Reply-To: ' . $replyTo;
-    return @mail($to, $subject, $body, implode("\r\n", $headers));
-}
-
-$showWarming = $urgentCold || in_array('housing', $needs, true);
-$showSnap = $snapHelp || in_array('social', $needs, true);
-$showInsurance = $insuranceHelp || in_array('health', $needs, true);
-$warmingText = '';
-if ($showWarming) {
-    $warmingText = "\nGET WARM NOW - no bed is guaranteed; call the Homeless Hotline 614.274.7000 first.\n";
-    foreach ($actionData['warming'] as $w) $warmingText .= "\n{$w['name']}\n  {$w['phone']}\n  {$w['detail']}\n";
-    $warmingText .= 'Current list: ' . $actionData['warming_source'] . "\n";
-}
-$snapText = '';
-if ($showSnap) {
-    $snapText = "\n" . $actionData['snap']['title'] . "\n";
-    foreach ($actionData['snap']['steps'] as $i => $step) $snapText .= ($i + 1) . '. ' . $step . "\n";
-    $snapText .= 'Official application: ' . $actionData['snap']['official_url'] . "\nPhone: " . $actionData['snap']['phone'] . "\n";
-}
-
-$insuranceText = '';
-if ($showInsurance) {
-    $insuranceText = "\n" . $actionData['insurance']['title'] . "\n" . $actionData['insurance']['warning'] . "\n";
-    foreach ($actionData['insurance']['channels'] as $ch) {
-        $insuranceText .= "\n{$ch['name']}\n  {$ch['phone']}\n  {$ch['link']}\n  {$ch['detail']}\n";
-    }
-}
-
-/* Immediate welcome to the person, if they gave an email. */
-$welcomeAttempted = false;
-$welcomeAccepted = false;
-if ($email !== '') {
-    $welcomeAttempted = true;
-    $body = "Welcome to the F.E.L.O.N.S. Union, $name.\n\n"
-        . "You are on the record. Your sign-up number is $receipt.\n"
-        . "Not accepting dues right now. No payment is taken.\n"
-        . "A union officer will contact you. Need us sooner? Call or text (614) 569-6740.\n\n" . $linesText
-        . implode("\n", $urgent) . "\n" . $warmingText . $snapText . $insuranceText . "\n"
-        . ($needsFirst ? "WHAT YOU ASKED FOR - FIRST\n" . resource_text($needsFirst) . "\n\n" : '')
-        . "ALL RESOURCES (Columbus / Franklin County, checked 2026-12-11)\n"
-        . resource_text($categories) . "\n\n" . $gaps . "\n";
-    $welcomeAccepted = send_mail($email, "You are on the record - $receipt - F.E.L.O.N.S. Union resources", $body);
-}
-
-/* Officers, immediately. Phone-only is flagged: no texting service exists. */
-$needLabels = $needsFirst ? implode(', ', array_column($needsFirst, 'label')) : '(none checked)';
-$officerBody = ($urgentCold ? "URGENT - COLD / NEEDS SHELTER TONIGHT. Contact them now. They were given the Homeless Hotline 614.274.7000 and the warming list. No bed is guaranteed.\n\n" : '')
-    . ($snapHelp ? "SNAP HELP ASKED. They were given the official Ohio application to submit themselves. Do not ask for their SSN or password.\n\n" : '')
-    . ($insuranceHelp ? "INSURANCE / MEDICAID HELP ASKED. They were given the official Medicaid, Marketplace and Medicare channels to apply themselves. Do not ask for their SSN, password or member ID.\n\n" : '')
-    . "Resource officer assigned: " . RESOURCE_OFFICER . ". Queue place (filing order): " . $seq . " (" . $receipt . "). Urgent is flagged, order is preserved.\n\n"
-    . ($email === ''
-        ? "PHONE ONLY - CONTACT IMMEDIATELY. David cannot text or call; no SMS service is set up. An officer must call or text this person now.\n\n"
-        : "New sign-up. David emailed them their receipt and resources immediately; an officer should still contact them.\n\n")
-    . "Receipt: $receipt\nName: $name\nPhone: $phone\nEmail: " . ($email ?: '(none given)')
-    . "\nCity: " . ($city ?: '(not given)') . "\nWants to: $interest\nBest way: $reach"
-    . "\nNeeds: $needLabels\n" . $linesText . "Note: " . ($note ?: '(none)')
-    . "\nConsent to contact: yes\nRecorded (UTC): " . $record['at_utc']
-    . "\nLedger hash: " . $record['hash'] . "\n";
-$officerAccepted = send_mail(OFFICER_TO,
-    ($urgentCold ? 'URGENT SHELTER - ' : ($email === '' ? 'IMMEDIATE FOLLOW-UP (phone only) - ' : 'New sign-up - ')) . $receipt . ' - ' . $interest,
-    $officerBody, OFFICER_CC, $email);
-
-if ((!$officerAccepted || ($welcomeAttempted && !$welcomeAccepted)) && getenv('DAVID_SIGNUP_DISABLE_MAIL') !== '1') {
+if (!$officerAccepted && getenv('DAVID_SIGNUP_DISABLE_MAIL') !== '1') {
     // The ledger is the record; a failed email is logged privately, never hidden.
     @file_put_contents($dataDir . '/mail-failures.jsonl', canonical([
         'at_utc' => gmdate('Y-m-d\TH:i:s\Z'), 'receipt' => $receipt,
-        'officer_mail_accepted' => $officerAccepted, 'welcome_mail_accepted' => $welcomeAccepted,
+        'officer_mail_accepted' => $officerAccepted,
     ]) . "\n", FILE_APPEND);
     @chmod($dataDir . '/mail-failures.jsonl', 0600);
 }
@@ -552,16 +366,4 @@ out(201, [
     'ok' => true,
     'receipt' => $receipt,
     'count' => $seq,
-    'urgent' => $urgent,
-    'needs_first' => $needsFirst,
-    'all_resources' => $categories,
-    'gaps' => $gaps,
-    'action_token' => $actionToken,
-    'warming' => $showWarming ? $actionData['warming'] : [],
-    'warming_source' => $actionData['warming_source'],
-    'snap' => $showSnap ? $actionData['snap'] : null,
-    'insurance' => $showInsurance ? $actionData['insurance'] : null,
-    'assigned_resource_officer' => RESOURCE_OFFICER,
-    'lines' => $myLines,
-    'welcome_email' => $email === '' ? 'phone_only' : ($welcomeAccepted ? 'sent' : 'attempted'),
 ]);
