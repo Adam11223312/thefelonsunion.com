@@ -159,6 +159,8 @@ $rate[$ipHash] = $mine;
 file_put_contents($rateFile, canonical($rate));
 @chmod($rateFile, 0600);
 
+require_once __DIR__ . '/david-lines.php';
+
 /* Resources with stable ids, plus warming / SNAP data. */
 $categories = require __DIR__ . '/david-resources.php';
 foreach ($categories as $ci => $c) {
@@ -223,6 +225,114 @@ if (($in['action'] ?? null) === 'referral') {
         OFFICER_CC, (string)$person['email']);
     out(201, ['ok' => true, 'message' => 'On the record. An officer has been told to connect you. You can also contact them directly: '
         . $found['name'] . ' - ' . $found['phone'] . ($found['link'] ? ' - ' . $found['link'] : '')]);
+}
+
+
+/* Donation intent only. This takes no money and must never receive card,
+ * bank or account numbers. The offer is ledgered privately and officers are
+ * told immediately; online giving waits for the union's own account link. */
+if (($in['action'] ?? null) === 'donation_intent') {
+    if (!empty($in['website'])) deny(422, 'Invalid donation offer.');
+    $started = $in['started_at'] ?? null;
+    if (!is_numeric($started)) deny(422, 'Please reload the page and try again.');
+    $elapsed = $now * 1000 - (float)$started;
+    if ($elapsed < 1500 || $elapsed > 2 * 3600 * 1000) deny(422, 'Please reload the page and try again.');
+    if (($in['consent'] ?? null) !== true) deny(422, 'Please check the box so the union can contact you.');
+    $donorName = clean_text($in['name'] ?? null, 100);
+    if ($donorName === null || mb_strlen($donorName) < 2 || has_url($donorName) || preg_match('/[<>]/', $donorName)) {
+        deny(422, 'Please enter your full name.');
+    }
+    $donorPhoneRaw = clean_text($in['phone'] ?? '', 30);
+    $donorEmail = clean_text($in['email'] ?? '', 254);
+    if ($donorPhoneRaw === null || $donorEmail === null
+        || ($donorEmail !== '' && filter_var($donorEmail, FILTER_VALIDATE_EMAIL) === false)) {
+        deny(422, 'Please check your phone and email.');
+    }
+    $donorEmail = mb_strtolower($donorEmail);
+    $donorPhone = '';
+    if ($donorPhoneRaw !== '') {
+        $digits = preg_replace('/\D+/', '', $donorPhoneRaw);
+        if (strpos($donorPhoneRaw, '+') === 0 && strpos($digits, '1') !== 0) {
+            if (strlen($digits) < 8 || strlen($digits) > 15) deny(422, 'Please check your phone number.');
+            $donorPhone = '+' . $digits;
+        } else {
+            if (strlen($digits) === 11 && $digits[0] === '1') $digits = substr($digits, 1);
+            if (strlen($digits) !== 10 || $digits[0] === '0' || $digits[0] === '1'
+                || $digits[3] === '0' || $digits[3] === '1'
+                || preg_match('/^(\d)\1{9}$/', $digits)
+                || preg_match('/^\d{3}55501\d\d$/', $digits)) {
+                deny(422, 'Please check your phone number.');
+            }
+            $donorPhone = '+1' . $digits;
+        }
+    }
+    if ($donorPhone === '' && $donorEmail === '') deny(422, 'Please give a phone number or an email so an officer can reach you.');
+    $donationType = $in['donation_type'] ?? null;
+    $donationTypes = [
+        'money' => 'Money (officer will explain the union route)',
+        'items' => 'Items / furniture / household goods',
+        'vehicle' => 'Vehicle',
+        'work_clothes' => 'Work clothes / boots',
+        'tools' => 'Tools',
+        'other' => 'Other',
+    ];
+    if (!is_string($donationType) || !isset($donationTypes[$donationType])) deny(422, 'Please choose what you want to give.');
+    $donorCity = clean_text($in['city'] ?? '', 100);
+    $description = clean_text($in['description'] ?? null, 1000);
+    if ($donorCity === null || has_url($donorCity)) deny(422, 'Please check your city and state.');
+    if ($description === null || mb_strlen($description) < 3
+        || preg_match_all('#(https?://|www\.)#i', $description) > 1) {
+        deny(422, 'Please say what you want to give.');
+    }
+    if (preg_match('/(?:\d[ -]?){13,}/', $description)
+        || preg_match('/\b(card number|bank account|routing number|social security|password|pin)\b/i', $description)) {
+        deny(422, 'Do not put card, bank, account or Social Security numbers here. An officer will contact you.');
+    }
+    $donationsFile = $dataDir . '/donations.jsonl';
+    $donations = load_ledger($donationsFile, $key);
+    $donationSeq = count($donations) + 1;
+    $donationReceipt = 'DON-' . str_pad((string)$donationSeq, 4, '0', STR_PAD_LEFT);
+    $donation = [
+        'seq' => $donationSeq,
+        'receipt' => $donationReceipt,
+        'rulebook' => RULEBOOK,
+        'at_utc' => gmdate('Y-m-d\TH:i:s\Z'),
+        'name' => $donorName,
+        'phone' => $donorPhone,
+        'email' => $donorEmail,
+        'city' => $donorCity,
+        'donation_type' => $donationType,
+        'donation_label' => $donationTypes[$donationType],
+        'description' => $description,
+        'consent_contact' => true,
+        'payment_taken' => false,
+        'assigned_resource_officer' => RESOURCE_OFFICER,
+        'ip_hash' => $ipHash,
+        'prev_hash' => $donations ? $donations[count($donations) - 1]['hash'] : 'GENESIS',
+    ];
+    $donation['hash'] = hash('sha256', $donation['prev_hash'] . "\n" . canonical($donation));
+    $donation['mac'] = hash_hmac('sha256', $donation['hash'], $key);
+    if (file_put_contents($donationsFile, canonical($donation) . "\n", FILE_APPEND) === false) {
+        deny(503, 'That could not be recorded. Please call or text (614) 569-6740.');
+    }
+    @chmod($donationsFile, 0600);
+    flock($lockFh, LOCK_UN); fclose($lockFh);
+    $donationMail = send_mail(OFFICER_TO, 'Donation offer - ' . $donationReceipt . ' - ' . $donationTypes[$donationType],
+        "Donation intent on the record. No payment was taken and no card or bank numbers were collected.\n\n"
+        . "Receipt: $donationReceipt\nName: $donorName\nPhone: " . ($donorPhone ?: '(none given)')
+        . "\nEmail: " . ($donorEmail ?: '(none given)') . "\nCity: " . ($donorCity ?: '(not given)')
+        . "\nWants to give: {$donationTypes[$donationType]}\nDescription: $description\n"
+        . "Consent to contact: yes\nRecorded (UTC): {$donation['at_utc']}\nLedger hash: {$donation['hash']}\n",
+        OFFICER_CC, $donorEmail);
+    if (!$donationMail && getenv('DAVID_SIGNUP_DISABLE_MAIL') !== '1') {
+        @file_put_contents($dataDir . '/mail-failures.jsonl', canonical([
+            'at_utc' => gmdate('Y-m-d\TH:i:s\Z'), 'receipt' => $donationReceipt,
+            'officer_mail_accepted' => false, 'welcome_mail_accepted' => false,
+        ]) . "\n", FILE_APPEND);
+        @chmod($dataDir . '/mail-failures.jsonl', 0600);
+    }
+    out(201, ['ok' => true, 'receipt' => $donationReceipt,
+        'message' => 'Thank you. Your donation offer is on the record and an officer has been told. No payment was taken.']);
 }
 
 if (!empty($in['website'])) deny(422, 'Invalid sign-up.');           // honeypot
@@ -333,6 +443,13 @@ if ($snapHelp) $appendAction('snap_help_request', $receipt, ['channel' => 'offic
 flock($lockFh, LOCK_UN);
 fclose($lockFh);
 
+$myLines = david_lines_for($record, array_merge($records, [$record]));
+$linesText = $myLines
+    ? "YOU ARE IN LINE FOR WHAT YOU PICKED\n"
+        . implode("\n", array_map(fn($l) => '- ' . $l['label'] . ': place ' . $l['position'] . ' in that line', $myLines))
+        . "\nEach line is in the order people filed. Being in line does not promise a job, bed, benefit, coverage or voucher.\n\n"
+    : "You did not check a specific need, so you are on the officer contact list in filing order. Call or text (614) 569-6740 if you need something now.\n\n";
+
 /* ---------- resources: what they need FIRST, then all of them ---------- */
 $needsFirst = array_values(array_filter($categories, fn($c) => in_array($c['key'], $needs, true)));
 $urgent = [];
@@ -396,7 +513,7 @@ if ($email !== '') {
     $body = "Welcome to the F.E.L.O.N.S. Union, $name.\n\n"
         . "You are on the record. Your sign-up number is $receipt.\n"
         . "Not accepting dues right now. No payment is taken.\n"
-        . "A union officer will contact you. Need us sooner? Call or text (614) 569-6740.\n\n"
+        . "A union officer will contact you. Need us sooner? Call or text (614) 569-6740.\n\n" . $linesText
         . implode("\n", $urgent) . "\n" . $warmingText . $snapText . $insuranceText . "\n"
         . ($needsFirst ? "WHAT YOU ASKED FOR - FIRST\n" . resource_text($needsFirst) . "\n\n" : '')
         . "ALL RESOURCES (Columbus / Franklin County, checked 2026-12-11)\n"
@@ -415,7 +532,7 @@ $officerBody = ($urgentCold ? "URGENT - COLD / NEEDS SHELTER TONIGHT. Contact th
         : "New sign-up. David emailed them their receipt and resources immediately; an officer should still contact them.\n\n")
     . "Receipt: $receipt\nName: $name\nPhone: $phone\nEmail: " . ($email ?: '(none given)')
     . "\nCity: " . ($city ?: '(not given)') . "\nWants to: $interest\nBest way: $reach"
-    . "\nNeeds: $needLabels\nNote: " . ($note ?: '(none)')
+    . "\nNeeds: $needLabels\n" . $linesText . "Note: " . ($note ?: '(none)')
     . "\nConsent to contact: yes\nRecorded (UTC): " . $record['at_utc']
     . "\nLedger hash: " . $record['hash'] . "\n";
 $officerAccepted = send_mail(OFFICER_TO,
@@ -445,5 +562,6 @@ out(201, [
     'snap' => $showSnap ? $actionData['snap'] : null,
     'insurance' => $showInsurance ? $actionData['insurance'] : null,
     'assigned_resource_officer' => RESOURCE_OFFICER,
+    'lines' => $myLines,
     'welcome_email' => $email === '' ? 'phone_only' : ($welcomeAccepted ? 'sent' : 'attempted'),
 ]);

@@ -33,7 +33,7 @@
   <p class="tag">F.E.L.O.N.S. UNION — FELONS &amp; FAMILIES</p>
   <h1>Join the Union — or Volunteer</h1>
   <p class="sub">Resources today. Brighter tomorrow. More than a past — a future with opportunity.</p>
-  <p>Fill this out and you are <strong>on the record</strong>: David checks it, puts it straight into the union's private book, gives you your sign-up number right here, and shows you resources — what you need first, then all of them. A union officer is told immediately. <strong>Not accepting dues right now. No payment is taken.</strong></p>
+  <p>Fill this out and you are <strong>on the record</strong>: David checks it, puts it straight into the union's private book, gives you your sign-up number right here, and shows you resources — what you need first, then all of them. A union officer is told immediately, and you go on the list in line for what you pick — jobs, SNAP, insurance, shelter and the rest — in the order people filed. <strong>Not accepting dues right now. No payment is taken.</strong></p>
 
   <div class="card" id="formCard">
     <form id="signup" onsubmit="return sendSignup(event)">
@@ -101,6 +101,7 @@
     <h2 style="margin-top:0">You're on the record. ✅</h2>
     <p style="font-size:20px">Your sign-up number is <strong id="receipt"></strong>.</p>
     <p id="doneNote"></p>
+    <div class="urgent" id="linesBox" style="background:#eef7ee;border-color:#9db89d"></div>
     <div class="urgent" id="urgentBox"></div>
     <div id="warming"></div><div id="snap"></div><div id="insurance"></div><div id="needsFirst"></div>
     <h2>All resources</h2>
@@ -119,7 +120,7 @@
     <p style="margin-top:0"><strong>Rather talk to a person?</strong> Call or text the union:</p>
     <a class="callbtn" href="tel:+16145696740">Call (614) 569-6740</a>
     <a class="callbtn" href="sms:+16145696740">Text (614) 569-6740</a>
-    <p class="small">Columbus, Ohio · <a href="index.html">Back to resources</a></p>
+    <p class="small">Columbus, Ohio · <a href="index.html">Back to resources</a> · <a href="donations.html"><strong>Donate / give items</strong></a></p>
   </div>
 </div>
 
@@ -175,6 +176,11 @@ function sendSignup(e) {
       document.getElementById('insurance').innerHTML = data.insurance
         ? '<h2>'+esc(data.insurance.title)+'</h2><p><strong>'+esc(data.insurance.warning)+'</strong></p>'
           + data.insurance.channels.map(function(c){return '<div class="res"><p><strong>'+esc(c.name)+'</strong></p><p><strong>'+esc(c.phone)+'</strong></p><p><a href="'+esc(c.link)+'" target="_blank" rel="noopener">'+esc(c.link)+'</a></p><p>'+esc(c.detail)+'</p></div>';}).join('') : '';
+      document.getElementById('linesBox').innerHTML = (data.lines && data.lines.length)
+        ? '<strong>You are in line for what you picked:</strong><ul>'
+          + data.lines.map(function(l){return '<li>'+esc(l.label)+' — place '+esc(l.position)+' in that line</li>';}).join('')
+          + '</ul>Each line is in the order people filed. Being in line does not promise a job, bed, benefit, coverage or voucher.'
+        : 'You did not check a specific need, so you are on the officer contact list in filing order. Call or text (614) 569-6740 if you need something now.';
       document.getElementById('urgentBox').innerHTML = data.urgent.map(esc).join('<br>');
       document.getElementById('needsFirst').innerHTML = data.needs_first.length
         ? '<h2>What you asked for — first</h2>' + resourceHtml(data.needs_first, true) : '';

@@ -16,6 +16,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');
+require_once __DIR__ . '/david-lines.php';
 
 function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 function page(string $body, int $code = 200): void {
@@ -102,6 +103,7 @@ function load_chain(string $file, string $key): array {
 }
 $signups = load_chain($dataDir . '/signups.jsonl', $davidKey);   // already filing order
 $actions = load_chain($dataDir . '/actions.jsonl', $davidKey);
+$donations = load_chain($dataDir . '/donations.jsonl', $davidKey);
 flock($lockFh, LOCK_UN); fclose($lockFh);
 
 $byReceipt = [];
@@ -110,6 +112,46 @@ foreach ($actions as $a) $byReceipt[$a['receipt']][] = $a;
 $html = '<h1>Resource Officer Queue</h1><p><strong>' . count($signups) . ' sign-ups, in the order they filed.</strong> '
     . 'Urgent is flagged in place — the order never changes. Default resource officer: Ricky Cooper (Coop), '
     . 'until resource officers are named. Private — do not share or screenshot this list.</p>';
+$html .= '<h2>In line, by need</h2><p>Every list is in <strong>the order people filed</strong>. '
+    . 'A person is in a line only for what they actually checked. Urgent is flagged in place. '
+    . 'Being in line does not promise a job, bed, benefit, coverage or voucher.</p><div class="card lines">';
+foreach (david_line_definitions() as $line) {
+    $html .= '<a href="#line-' . e($line['key']) . '">' . e($line['label']) . ' (' . count(david_line_people($signups, $line['key'])) . ')</a>';
+}
+$html .= '<a href="#donations">Donation offers (' . count($donations) . ')</a></div>';
+foreach (david_line_definitions() as $line) {
+    $people = david_line_people($signups, $line['key']);
+    $html .= '<h2 id="line-' . e($line['key']) . '">' . e($line['label']) . ' — ' . count($people) . ' in line</h2>'
+        . '<p class="small">Filing order · ' . e($line['picked']) . '.</p>';
+    if (!$people) {
+        $html .= '<div class="card">Nobody in this line yet.</div>';
+        continue;
+    }
+    $html .= '<div class="card"><table><tr><th>Place</th><th>Person</th><th>Contact</th><th>Filed</th></tr>';
+    foreach ($people as $i => $r) {
+        $html .= '<tr><td><strong>' . ($i + 1) . '</strong></td><td><strong>' . e($r['name']) . '</strong><br>'
+            . e($r['receipt']) . ' · overall #' . e($r['seq'])
+            . (!empty($r['urgent_cold']) ? '<br><span class="flag">URGENT — COLD / SHELTER TONIGHT</span>' : '')
+            . (empty($r['email']) ? '<br><span class="flag">PHONE ONLY</span>' : '')
+            . '<br><span class="small">' . e($r['city'] ?: '(city not given)') . ' · ' . e($r['interest']) . '</span></td>'
+            . '<td>' . e($r['phone']) . '<br>' . e($r['email'] ?: '(none given)') . '<br><span class="small">Best: ' . e($r['reach']) . '</span></td>'
+            . '<td>' . e($r['at_utc']) . ' UTC</td></tr>';
+    }
+    $html .= '</table></div>';
+}
+$html .= '<h2 id="donations">Donation offers — ' . count($donations) . ', in the order they filed</h2>'
+    . '<p class="small">Intent only. No payment was taken and no card or bank numbers were collected.</p>';
+if (!$donations) $html .= '<div class="card">No donation offers yet.</div>';
+foreach ($donations as $d) {
+    $html .= '<div class="card"><h3>#' . e($d['seq']) . ' · ' . e($d['receipt']) . ' · ' . e($d['name']) . '</h3>'
+        . '<p><strong>Wants to give:</strong> ' . e($d['donation_label']) . '<br>'
+        . '<strong>Description:</strong> ' . e($d['description']) . '<br>'
+        . '<strong>Phone:</strong> ' . e($d['phone'] ?: '(none given)') . '<br>'
+        . '<strong>Email:</strong> ' . e($d['email'] ?: '(none given)') . '<br>'
+        . '<strong>City:</strong> ' . e($d['city'] ?: '(not given)') . '</p>'
+        . '<p class="small">Filed ' . e($d['at_utc']) . ' UTC · ledger ' . e(substr((string)$d['hash'], 0, 16)) . '…</p></div>';
+}
+$html .= '<h2>Every sign-up, full record</h2>';
 if (!$signups) $html .= '<div class="card">Nobody yet.</div>';
 foreach ($signups as $r) {
     $urgent = !empty($r['urgent_cold']);

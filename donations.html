@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Donate — F.E.L.O.N.S. Union</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f6f3ec; color: #1c1c1c; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 24px 18px 48px; }
+  h1 { font-size: 30px; margin: 8px 0 2px; }
+  .sub { font-size: 17px; color: #444; margin: 0 0 6px; }
+  .tag { font-weight: bold; letter-spacing: 1px; color: #8a6d1a; margin: 0 0 18px; }
+  .card { background: #fff; border: 1px solid #ddd3b8; border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  label { display: block; font-weight: bold; margin: 14px 0 6px; }
+  input, select, textarea { width: 100%; font-size: 17px; padding: 12px; border: 1px solid #bbb; border-radius: 8px; box-sizing: border-box; }
+  textarea { min-height: 96px; }
+  .send { display: block; width: 100%; margin-top: 20px; background: #1c1c1c; color: #ffd94d; font-size: 19px; font-weight: bold; padding: 15px; border: 0; border-radius: 10px; cursor: pointer; }
+  .send:disabled { opacity: 0.6; }
+  .callbtn { display: block; text-align: center; background: #ffd94d; color: #1c1c1c; font-size: 18px; font-weight: bold; padding: 14px; border-radius: 10px; text-decoration: none; margin-top: 10px; }
+  .small { font-size: 14px; color: #555; }
+  .ok { background: #eef7ee; border-color: #9db89d; }
+  .err { background: #fbeeec; border-color: #c9a09a; }
+  .warn { background: #fff3cd; border: 2px solid #c9a227; border-radius: 10px; padding: 12px 14px; }
+  a { color: #7a5c00; }
+  .check { display: block; font-weight: normal; font-size: 17px; margin: 8px 0; }
+  .check input { width: auto; margin-right: 8px; transform: scale(1.3); }
+  li { margin: 7px 0; font-size: 17px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="tag">F.E.L.O.N.S. UNION — FELONS &amp; FAMILIES</p>
+  <h1>Donate — Forgiven, Not Forgotten</h1>
+  <p class="sub">Resources today. Brighter tomorrow. More than a past — a future with opportunity.</p>
+  <p><strong>FELONS UNION FOUNDATION INC</strong> is a 501(c)(3) nonprofit. Donations may be tax-deductible to the extent allowed by law. Every offer goes on the union's private record, in the order it was filed, and an officer contacts you.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">What helps</h2>
+    <ul>
+      <li><strong>Money</strong> — ID fees, bus passes, phones, work clothes, and keeping the doors open</li>
+      <li><strong>Items</strong> — furniture and household goods for somebody starting over</li>
+      <li><strong>Vehicles</strong> — a running car can be the difference between a job and no job</li>
+      <li><strong>Work clothes and boots</strong></li>
+      <li><strong>Tools</strong> — for the trades and work crews</li>
+    </ul>
+    <div class="warn"><strong>Online giving is coming</strong> as soon as the union's own account link is provided. Until then there is no payment button here, and this page takes no money. <strong>Never put a card, bank, or account number in this form, and do not send union donations to a personal account.</strong> Tell us what you want to give and an officer will contact you with the union route.</div>
+  </div>
+
+  <div class="card" id="formCard">
+    <h2 style="margin-top:0">Tell us what you want to give</h2>
+    <form id="donation" onsubmit="return sendDonation(event)">
+      <label for="name">Your full name *</label>
+      <input id="name" required autocomplete="name" placeholder="First and last name">
+
+      <label for="phone">Phone</label>
+      <input id="phone" type="tel" autocomplete="tel" placeholder="(614) 555-0123">
+
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <p class="small">Give a phone number or an email so an officer can reach you.</p>
+
+      <label for="city">City and state</label>
+      <input id="city" placeholder="Columbus, OH">
+
+      <label for="donationType">I want to give… *</label>
+      <select id="donationType" required>
+        <option value="money">Money</option>
+        <option value="items">Items / furniture / household goods</option>
+        <option value="vehicle">A vehicle</option>
+        <option value="work_clothes">Work clothes / boots</option>
+        <option value="tools">Tools</option>
+        <option value="other">Other</option>
+      </select>
+
+      <label for="description">What is it? *</label>
+      <textarea id="description" required placeholder="For example: a couch and table, a running 2012 sedan, steel-toe boots, a tool set, or a money donation. No card or bank numbers."></textarea>
+
+      <label class="check" style="margin-top:18px"><input type="checkbox" id="consent" required> Yes — the F.E.L.O.N.S. Union can contact me about this donation. *</label>
+      <input type="text" id="website" style="display:none" tabindex="-1" autocomplete="off">
+      <button class="send" id="sendBtn" type="submit">Put My Donation Offer on the Record</button>
+      <p class="small">Your information goes into the union's private book and to the union's officers. It is never sold. No payment is taken on this page.</p>
+    </form>
+  </div>
+
+  <div class="card ok" id="doneCard" style="display:none">
+    <h2 style="margin-top:0">Thank you. ✅</h2>
+    <p style="font-size:20px">Your donation offer number is <strong id="receipt"></strong>.</p>
+    <p id="doneNote"></p>
+    <p class="small">An officer will contact you. For a vehicle or anything large, please wait for that call before bringing it anywhere.</p>
+  </div>
+
+  <div class="card err" id="errCard" style="display:none">
+    <h2 style="margin-top:0">That didn't go through</h2>
+    <p id="errMsg"></p><p>Or call or text the union at <strong>(614) 569-6740</strong>.</p>
+  </div>
+
+  <div class="card">
+    <p style="margin-top:0"><strong>Rather talk to a person?</strong> Contact Coop and the union:</p>
+    <a class="callbtn" href="tel:+16145696740">Call (614) 569-6740</a>
+    <a class="callbtn" href="sms:+16145696740">Text (614) 569-6740</a>
+    <a class="callbtn" href="mailto:contact@thefelonsunion.com">contact@thefelonsunion.com</a>
+    <p class="small">Columbus, Ohio · <a href="index.html">Back to resources</a> · <a href="join.html"><strong>Sign up / join</strong></a></p>
+    <p class="small">General information, not tax advice. Ask your tax professional what a particular gift means for you.</p>
+  </div>
+</div>
+
+<script>
+var startedAt = Date.now();
+function sendDonation(e) {
+  e.preventDefault();
+  var v = function(id){ return document.getElementById(id).value.trim(); };
+  var btn = document.getElementById('sendBtn');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  document.getElementById('errCard').style.display = 'none';
+  fetch('david-signup.php', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'donation_intent', name: v('name'), phone: v('phone'), email: v('email'),
+      city: v('city'), donation_type: v('donationType'), description: v('description'),
+      consent: document.getElementById('consent').checked,
+      website: v('website'), started_at: startedAt
+    })
+  }).then(function(r){ return r.json(); }).then(function(data){
+    if (!data.ok) throw new Error(data.message || 'That did not go through.');
+    document.getElementById('formCard').style.display = 'none';
+    document.getElementById('receipt').textContent = data.receipt;
+    document.getElementById('doneNote').textContent = data.message;
+    document.getElementById('doneCard').style.display = 'block';
+    window.scrollTo(0, 0);
+  }).catch(function(err){
+    document.getElementById('errMsg').textContent = err.message || 'That did not go through.';
+    document.getElementById('errCard').style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Put My Donation Offer on the Record';
+  });
+  return false;
+}
+</script>
+</body>
+</html>

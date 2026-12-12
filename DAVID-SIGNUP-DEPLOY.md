@@ -107,3 +107,26 @@ verified before every read or write. Receipts FU-0001, FU-0002, …
   password manager. Anyone with that key can see everyone's information —
   treat it like the keys to the office, and rotate it by deleting the file
   in File Manager and visiting the queue again.
+
+## In-line lists and donations (added 2026-12-11)
+- Extra files for `public_html`: `david-lines.php` and `donations.html`.
+  Upload them with the changed `index.html`, `join.html`, `david-signup.php`
+  and `david-officer-queue.php`. `david-resources.php` and
+  `david-actions-data.php` are unchanged.
+- Lines are derived from what each person actually checked, so the live
+  FU-0001 record needs no migration: shelter tonight/warming, jobs, SNAP,
+  insurance/Medicaid, housing, and every other wheel need. Each line keeps
+  filing order; urgent is flagged in place. The success screen and welcome
+  email show the person's place in each line they picked, with no promise of
+  a job, bed, benefit, coverage or voucher.
+- Officer queue now starts with counts and a table for every line, then
+  donation offers, then the full sign-up record.
+- `donations.html`: FELONS UNION FOUNDATION INC, 501(c)(3), donations may be
+  tax-deductible to the extent allowed by law; money, items, vehicles, work
+  clothes/boots and tools. **No payment button, bank numbers or personal
+  Cash App.** Online giving waits for the union's own account link.
+- Donation intent goes through David (`donation_intent`): same HTTPS/Origin/
+  rate-limit/honeypot/timing/consent checks, private hash-chained
+  `../david-private/donations.jsonl`, DON-0001 receipts, officers emailed.
+  Card/bank/account-number shaped text is refused. No payment is taken, and
+  the public sign-up count still counts sign-ups only.
